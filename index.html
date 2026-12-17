@@ -1,19 +1,21 @@
 <!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><title>Cazabichos</title>
 <style>html,body{margin:0;padding:0;height:100%;overflow:hidden;background:#161a24;color:#fff;font-family:system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}
 canvas{display:block;position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}
-.pad{display:none;position:fixed;bottom:calc(10px + env(safe-area-inset-bottom,0px));gap:8px;z-index:2}
-#l{left:calc(8px + env(safe-area-inset-left,0px));grid-template-columns:repeat(3,var(--b))}
-#r{right:calc(8px + env(safe-area-inset-right,0px));grid-template-columns:repeat(2,var(--b))}
-body{--b:clamp(48px,14vmin,70px)}
-.pad button{width:var(--b);height:var(--b);border-radius:50%;border:2px solid #fff9;background:#0008;color:#fff;font-size:calc(var(--b)*.38);line-height:1;padding:0;-webkit-tap-highlight-color:transparent}
-.pad button small{display:block;font-size:10px}
-.pad button.on{background:#ffb020;color:#111}
+#joy,#r{display:none;position:fixed;z-index:2;bottom:calc(14px + env(safe-area-inset-bottom,0px));-webkit-tap-highlight-color:transparent}
+body{--j:clamp(115px,32vmin,160px);--b:clamp(70px,20vmin,92px)}
+#joy{left:calc(14px + env(safe-area-inset-left,0px));width:var(--j);height:var(--j);border-radius:50%;border:2px solid #fff8;background:#0006}
+#stick{position:absolute;left:28%;top:28%;width:44%;height:44%;border-radius:50%;background:#fffd;box-shadow:0 2px 8px #0008;pointer-events:none}
+#r{right:calc(14px + env(safe-area-inset-right,0px));gap:12px;align-items:flex-end}
+#r button{width:var(--b);height:var(--b);border-radius:50%;border:2px solid #fff9;background:#0008;color:#fff;font-size:calc(var(--b)*.34);line-height:1;padding:0;-webkit-tap-highlight-color:transparent}
+#r button[data-k=jump]{margin-bottom:28px}
+#r button small{display:block;font-size:12px}
+#r button.on{background:#ffb020;color:#111}
 #p{display:none;position:fixed;top:calc(52px + env(safe-area-inset-top,0px));right:8px;width:40px;height:40px;border-radius:8px;border:2px solid #fff9;background:#0007;color:#fff;z-index:2}
-body.touch .pad{display:grid}body.touch #p{display:block}</style></head><body>
+body.touch #joy{display:block}body.touch #r{display:flex}body.touch #p{display:block}</style></head><body>
 <canvas id="c" width="960" height="540"></canvas>
 <button id="p" aria-label="Pausa">❚❚</button>
-<div class="pad" id="l"><button data-k="left">◀</button><button data-k="down">▼</button><button data-k="right">▶</button></div>
-<div class="pad" id="r"><button data-k="run">»<small>correr</small></button><button data-k="lob">⤴<small>alto</small></button><button data-k="fire">●<small>pelota</small></button><button data-k="jump">▲<small>saltar</small></button></div>
+<div id="joy" aria-label="Joystick"><div id="stick"></div></div>
+<div id="r"><button data-k="fire">●<small>disparar</small></button><button data-k="jump">▲<small>saltar</small></button></div>
 <script>
 const META={
   "frameWidth": 320,
@@ -143,7 +145,8 @@ function update(dt){
  S.hearts=S.hearts.filter(h=>h.l>0);
  for(const f of S.fx){f.l-=dt;f.vy+=600*dt;f.x+=f.vx*dt;f.y+=f.vy*dt}S.fx=S.fx.filter(f=>f.l>0);
  if(Math.floor(S.score/1000)+1>S.level)levelUp();
- S.cam+=(clamp(P.x-W/2+P.dir*(W>700?80:40),0,WORLD-W)-S.cam)*Math.min(1,dt*5)}
+ // en horizontal táctil la cámara deja margen para que los controles no tapen al personaje
+ const side=touch&&W>700;S.cam+=(clamp(P.x-W/2+P.dir*(W>700?80:40),side?-240:0,WORLD-W+(side?360:0))-S.cam)*Math.min(1,dt*5)}
 function circle(x,y,r,c){X.fillStyle=c;X.beginPath();X.arc(x,y,r,0,7);X.fill()}
 function txt(s,x,y,size,c='#fff',al='center'){X.font=`bold ${size}px system-ui,sans-serif`;X.textAlign=al;X.lineWidth=size/6;X.strokeStyle='#1b1530';X.lineJoin='round';X.strokeText(s,x,y);X.fillStyle=c;X.fillText(s,x,y)}
 function drawBug(b){const A=art[b.img],s=b.T.s,k=clamp(1-b.born,0.05,1);X.save();X.translate(b.x,b.y+(b.air?0:Math.sin(b.phase*9)*2));X.scale(k,k);
@@ -159,7 +162,7 @@ function background(cam,th){const g=X.createLinearGradient(0,0,0,GROUND+OY);g.ad
  circle(W-140,110+OY*.5,42,th[5]);
  for(const [par,col,base,hh,step] of [[.2,th[2],430,130,90],[.45,th[3],480,190,70]]){X.fillStyle=col;const y=base+OY;for(let i=-1;i<W/step+WORLD*par/step+2;i++){const x=i*step-cam*par,t=hh+((i*53)%70+70)%70;X.beginPath();X.moveTo(x-step*.6,y);X.lineTo(x,y-t);X.lineTo(x+step*.6,y);X.fill()}X.fillRect(0,y-2,W,H-y+2)}}
 function draw(){const cam=S?S.cam:0,th=THEMES[S?(S.level-1)%THEMES.length:0];background(cam,th);if(!S)return;X.save();X.translate(-cam+(S.shake>0?rnd(-6,6):0),OY);
- for(const p of PLATS){const g=p.y===GROUND;X.fillStyle='#7a5134';X.fillRect(p.x,p.y,p.w,g?H-p.y:22);X.fillStyle=th[4];X.fillRect(p.x,p.y,p.w,9);X.fillStyle='#ffffff55';X.fillRect(p.x,p.y,p.w,3);X.fillStyle='#5d3b25';for(let x=p.x+14;x<p.x+p.w-6;x+=38)X.fillRect(x,p.y+14,10,5)}
+ for(let p of PLATS){const g=p.y===GROUND;if(g)p={x:-400,y:p.y,w:p.w+800};X.fillStyle='#7a5134';X.fillRect(p.x,p.y,p.w,g?H-p.y:22);X.fillStyle=th[4];X.fillRect(p.x,p.y,p.w,9);X.fillStyle='#ffffff55';X.fillRect(p.x,p.y,p.w,3);X.fillStyle='#5d3b25';for(let x=p.x+14;x<p.x+p.w-6;x+=38)X.fillRect(x,p.y+14,10,5)}
  for(const h of S.hearts)txt('♥',h.x,h.y+10+Math.sin(S.time*5)*3,34,'#ff4d6d');
  for(const b of S.bugs)drawBug(b);drawHero();
  for(const o of S.balls){circle(o.x,o.y,11,'#1b1530');circle(o.x,o.y,9,'#ff5a3c');X.strokeStyle='#fff';X.lineWidth=3;X.beginPath();X.arc(o.x,o.y,6,o.a,o.a+2);X.stroke()}
@@ -173,7 +176,7 @@ function draw(){const cam=S?S.cam:0,th=THEMES[S?(S.level-1)%THEMES.length:0];bac
  if(S.banner>0&&state==='play'){txt((S.level%5?'Nivel ':'¡JEFE! Nivel ')+S.level,W/2,200,54,'#ffe27a');if(S.level>1)txt('Los bichos son más rápidos  +1 ♥',W/2,240,22)}}
 function overlay(){if(state==='play')return;X.fillStyle='#101322bb';X.fillRect(0,0,W,H);const c=H/2;
  if(state==='title'){txt('CAZABICHOS',W/2,c-170,W>700?70:58,'#ffe27a');txt('Lanza pelotas y derrota a los bichos',W/2,c-110,24);txt('Cada 1000 puntos subes de nivel',W/2,c-76,24);
-  (touch?['◀ ▶ moverse   ▼ agacharse','● pelota   ⤴ tiro alto','▲ saltar   » correr']:['← → moverse   Shift correr','Espacio saltar   ↓ agacharse','X lanzar   ↑+X alto   P pausa']).forEach((s,i)=>txt(s,W/2,c-20+i*38,22));
+  (touch?['Joystick: moverte (a fondo corres)','Abajo agacharse · Arriba + ● tiro alto','● disparar   ▲ saltar']:['← → moverse   Shift correr','Espacio saltar   ↓ agacharse','X lanzar   ↑+X alto   P pausa']).forEach((s,i)=>txt(s,W/2,c-20+i*38,22));
   txt(touch?'Toca para jugar':'Pulsa Enter para jugar',W/2,c+130,30,'#9dff8a')}
  else if(state==='pause'){txt('PAUSA',W/2,c,60);txt('Toca para seguir',W/2,c+50,24)}
  else{txt('FIN DEL JUEGO',W/2,c-80,W>700?62:52,'#ff7b7b');txt('Llegaste al nivel '+S.level,W/2,c-20,30,'#ffe27a');txt(`Puntos: ${S.score}   Récord: ${best}`,W/2,c+25,26);if(S.end>.8)txt(touch?'Toca para jugar otra vez':'Enter para jugar otra vez',W/2,c+90,26,'#9dff8a')}}
@@ -183,11 +186,17 @@ addEventListener('keydown',e=>{if(e.code==='Enter'){start();e.preventDefault()}i
 addEventListener('keyup',e=>{const k=MAP[e.code];if(k)K[k]=false});
 addEventListener('blur',()=>{for(const k in K)K[k]=false;if(state==='play')state='pause'});
 cv.addEventListener('pointerdown',start);
-const BTN=[...document.querySelectorAll('.pad button')];
-function touches(e){e.preventDefault();const on=new Set();for(const t of e.touches){const el=document.elementFromPoint(t.clientX,t.clientY),b=el&&el.closest('.pad button');if(b)on.add(b.dataset.k)}
- for(const b of BTN)b.classList.toggle('on',on.has(b.dataset.k));
- K.left=on.has('left');K.right=on.has('right');K.down=on.has('down');K.run=on.has('run');K.jump=on.has('jump');K.up=on.has('lob');K.fire=on.has('fire')||on.has('lob')}
-for(const el of document.querySelectorAll('.pad')){el.addEventListener('touchstart',e=>{if(state!=='play')start();touches(e)},{passive:false});for(const n of['touchmove','touchend','touchcancel'])el.addEventListener(n,touches,{passive:false})}
+// joystick: lados = caminar (a fondo = correr), abajo = agacharse, arriba + disparar = tiro alto
+const joy=document.getElementById('joy'),stick=document.getElementById('stick'),BTN=[...document.querySelectorAll('#r button')];let joyId=null;
+function setStick(x,y){stick.style.transform=`translate(${x*75}%,${y*75}%)`;K.left=x<-.25;K.right=x>.25;K.run=Math.abs(x)>.85;K.down=y>.55&&y>Math.abs(x);K.up=y<-.45}
+function joyMove(t){const r=joy.getBoundingClientRect(),m=r.width*.36;let x=(t.clientX-r.left-r.width/2)/m,y=(t.clientY-r.top-r.height/2)/m;const L=Math.hypot(x,y);if(L>1){x/=L;y/=L}setStick(x,y)}
+joy.addEventListener('touchstart',e=>{e.preventDefault();if(state!=='play')start();if(joyId===null){joyId=e.changedTouches[0].identifier;joyMove(e.changedTouches[0])}},{passive:false});
+joy.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===joyId)joyMove(t)},{passive:false});
+for(const n of['touchend','touchcancel'])joy.addEventListener(n,e=>{e.preventDefault();for(const t of e.changedTouches)if(t.identifier===joyId){joyId=null;setStick(0,0)}},{passive:false});
+function touches(e){e.preventDefault();const on=new Set();for(const t of e.touches){const el=document.elementFromPoint(t.clientX,t.clientY),b=el&&el.closest('#r button');if(b)on.add(b.dataset.k)}
+ for(const b of BTN)b.classList.toggle('on',on.has(b.dataset.k));K.jump=on.has('jump');K.fire=on.has('fire')}
+const pad=document.getElementById('r');pad.addEventListener('touchstart',e=>{if(state!=='play')start();touches(e)},{passive:false});for(const n of['touchmove','touchend','touchcancel'])pad.addEventListener(n,touches,{passive:false});
+addEventListener('blur',()=>{joyId=null;setStick(0,0)});
 document.getElementById('p').addEventListener('click',()=>{if(state==='play')state='pause';else if(state==='pause')state='play'});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('resize',resize);addEventListener('orientationchange',()=>setTimeout(resize,200));setLayout(0);resize();
